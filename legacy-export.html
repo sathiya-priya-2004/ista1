@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Export old browser data · ISTA</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 8vh auto; padding: 0 20px; color: #1f2937; line-height: 1.5; }
+  h1 { font-size: 20px; }
+  button { font: inherit; padding: 9px 16px; border-radius: 6px; border: 0; background: #1f3a5f; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  .box { background: #f3f4f6; border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .warn { background: #fff7e6; }
+  code { background: #e5e7eb; padding: 1px 5px; border-radius: 4px; }
+  #out { white-space: pre-wrap; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Export the data saved in this browser</h1>
+<p>The earlier version of the ISTA CRM kept all records in this browser (localStorage) and all images / documents in
+IndexedDB. This page reads them and downloads <strong>one backup file</strong> in the format the database importer understands.
+It only <em>reads</em> — nothing in the browser is deleted or changed.</p>
+<div class="box warn">Open this page <strong>in the same browser and at the same web address</strong> you used for the old app
+(for example <code>http://localhost/ista1/</code>). Browsers keep storage separate per address, so a different address or
+browser will find nothing.</div>
+<p><label><input type="checkbox" id="files" checked> Include images &amp; documents (bigger file)</label></p>
+<p><button id="go">Download backup file</button></p>
+<div class="box" id="out">Ready.</div>
+<p>Next, on the server: <code>php bin/import-local-data.php ista-browser-data.json --dry-run</code>, then without
+<code>--dry-run</code>. Delete this page after the migration.</p>
+<script>
+(function () {
+  'use strict';
+  var PREFIX = 'ista.v1.';
+  var COLLECTIONS = ['users', 'leadSources', 'units', 'categories', 'specFields', 'products', 'companies', 'leads', 'importBatches', 'enquiries', 'calls', 'followUps', 'quotations', 'orders', 'batches', 'dispatches', 'activity'];
+  var out = document.getElementById('out');
+  function say(t) { out.textContent = t; }
+  function readJSON(k, def) { try { var v = localStorage.getItem(PREFIX + k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
+
+  function readFiles() {
+    return new Promise(function (resolve) {
+      if (!window.indexedDB) return resolve([]);
+      var req = indexedDB.open('ista-files');
+      req.onerror = function () { resolve([]); };
+      req.onsuccess = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains('files')) { db.close(); return resolve([]); }
+        var all = db.transaction('files', 'readonly').objectStore('files').getAll();
+        all.onsuccess = function () { db.close(); resolve(all.result || []); };
+        all.onerror = function () { db.close(); resolve([]); };
+      };
+    });
+  }
+  function toDataURL(blob) {
+    return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = function () { res(null); }; fr.readAsDataURL(blob); });
+  }
+
+  document.getElementById('go').onclick = async function () {
+    var btn = this; btn.disabled = true;
+    try {
+      var data = { app: 'ista-crm', version: 1, exportedAt: new Date().toISOString(), collections: {}, docs: {} };
+      var n = 0;
+      COLLECTIONS.forEach(function (c) { var a = readJSON(c, []); data.collections[c] = Array.isArray(a) ? a : []; n += data.collections[c].length; });
+      ['settings', 'counters'].forEach(function (d) { data.docs[d] = readJSON(d, null); });
+      if (!n) { say('No records found in this browser at this address. Check that you opened this page at the same address as the old app, in the same browser.'); btn.disabled = false; return; }
+      var users = data.collections.users.length;
+      if (document.getElementById('files').checked) {
+        say('Reading attachments…');
+        var rows = await readFiles(), files = [];
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i], m = Object.assign({}, r); delete m.blob;
+          if (r.blob) m.data = await toDataURL(r.blob);
+          files.push(m);
+          say('Reading attachments… ' + (i + 1) + ' / ' + rows.length);
+        }
+        data.files = files;
+      }
+      var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'ista-browser-data.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      say('Downloaded ista-browser-data.json\n' + n + ' records (' + users + ' users)' + (data.files ? ', ' + data.files.length + ' attachments' : ', no attachments') + '.');
+    } catch (e) { say('Export failed: ' + e.message); }
+    btn.disabled = false;
+  };
+})();
+</script>
+</body>
+</html>

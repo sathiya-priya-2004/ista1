@@ -1,0 +1,3 @@
+Country, state and city names from the "countries-states-cities-database" by dr5hn,
+https://github.com/dr5hn/countries-states-cities-database, licensed under the Open Database License (ODbL) 1.0,
+https://opendatacommons.org/licenses/odbl/1-0/ . Rebuild with: node bin/build-geo-data.js <downloaded json>

@@ -1,0 +1,7 @@
+# secrets and runtime data — never commit
+.env
+.env.*
+!.env.example
+storage/uploads/*
+!storage/uploads/.gitkeep
+*.log
