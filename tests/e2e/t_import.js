@@ -67,7 +67,7 @@ function xlsxB64(rows, head = HDR) { const ws = XLSX.utils.aoa_to_sheet([head].c
     const dvList = (rng) => new RegExp('<dataValidation type="list"[^>]*sqref="' + rng + '2:' + rng + '2001"[^>]*><formula1>Lists!\\$[A-E]\\$2:\\$[A-E]\\$\\d+</formula1>').test(txt2);
     ok(['A', 'I', 'J', 'K', 'L'].every(dvList), 'Source, Business Type, Quantity Band, Assigned To, Status use real Excel list validation');
     ok(/type="date" operator="lessThanOrEqual"[^>]*sqref="B2:B2001"[^>]*><formula1>NOW\(\)/.test(txt2), 'date & time column rejects future values');
-    ok(/sqref="D2:D2001"[^>]*><formula1>AND\(LEN\(D2\)=10/.test(txt2), 'mobile column enforces exactly 10 digits');
+    ok(/sqref="D2:D2001"[^>]*><formula1>AND\(OR\(LEN\(SUBSTITUTE/.test(txt2) && /10 digits \(mobile\) or 11 digits/.test(txt2), 'mobile column accepts 10 digits (mobile) or 11 digits (landline)');
     ok(/type="decimal" operator="greaterThanOrEqual"[^>]*sqref="N2:N2001"/.test(txt2), 'quote value column enforces ≥ 0');
     ok(/errorStyle="stop"/.test(txt2) && !/Lists!.*state="visible"/.test(txt2) && /state="hidden"/.test(txt2), 'invalid entries are blocked; the Lists sheet is hidden');
     const sample = XLSX.utils.sheet_to_json(XLSX.read(t2.data, { type: 'base64' }).Sheets.Customers, { header: 1 })[1];
@@ -107,7 +107,7 @@ function xlsxB64(rows, head = HDR) { const ws = XLSX.utils.aoa_to_sheet([head].c
     const has = (l, re) => by(l) && re.test(by(l).issues);
     ok(by(3).on && by(4).on && !by(3).dis, 'valid rows are pre-selected');
     ok(has(5, /Customer name missing/), 'row 5: ' + (by(5) || {}).issues);
-    ok(has(6, /exactly 10 digits/), 'row 6 bad mobile');
+    ok(has(6, /10 digits \(mobile\) or 11 digits/), 'row 6 bad mobile');
     ok(has(7, /Mobile number repeats row 3/) && by(7).dis && !by(7).on, 'row 7 duplicate mobile in file is blocked');
     ok(has(8, /Mobile number already exists\./) && !/LD-|CUST-/.test(by(8).issues) && by(8).dis, 'row 8 duplicate of an existing customer is blocked');
     ok(has(9, /in the future/), 'row 9 future date');
@@ -123,7 +123,7 @@ function xlsxB64(rows, head = HDR) { const ws = XLSX.utils.aoa_to_sheet([head].c
     ok(rw.filter(x => x.dis).length >= 14 && rw.filter(x => x.on).length === 2, 'invalid rows cannot be ticked; only 2 will import');
     ok(await ev("!!document.querySelector('#impErrs')"), 'an error report download is offered');
     const rep = await ev("(function(){var c=''; var o=U.download; U.download=function(n,x){c=x}; document.querySelector('#impErrs').click(); U.download=o; return c;})()");
-    ok(/Row,Result,Customer name,Hotel name,Mobile,Reason/.test(rep) && /,Invalid,/.test(rep) && /,Duplicate,/.test(rep) && /exactly 10 digits/.test(rep), 'error report lists row, result and exact reason');
+    ok(/Row,Result,Customer name,Hotel name,Mobile,Reason/.test(rep) && /,Invalid,/.test(rep) && /,Duplicate,/.test(rep) && /10 digits \(mobile\) or 11 digits/.test(rep), 'error report lists row, result and exact reason');
     await next(); await b.sleep(1500);
     ok(/2 customers imported/.test(await ev("document.querySelector('.prod-modal').innerText")), 'only the 2 valid rows were imported');
     await cancel();

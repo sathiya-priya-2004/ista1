@@ -207,7 +207,7 @@ App.page(async function () {
       var users = lk.users.filter(function (u) { return u.active !== false; }), cnt = {};
       users.forEach(function (u) { var k = u.name.toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; });
       var bands = (cfg.quantityBands || []).slice();
-      await U.loadScript(U.url('assets/js/core/xlsxtemplate.js', { v: '15' }));   // browsers keep scripts for 30 days: change v when the template changes
+      await U.loadScript(U.url('assets/js/core/xlsxtemplate.js', { v: '16' }));   // browsers keep scripts for 30 days: change v when the template changes
       var bytes = XlsxTemplate.build({ sources: lk.sources.filter(function (s) { return s.active !== false; }).map(function (s) { return s.name; }), types: Svc.COMPANY_TYPES.slice(), bands: bands,
         users: users.map(function (u) { return cnt[u.name.toLowerCase()] > 1 ? u.name + ' (' + u.username + ')' : u.name; }), statuses: IMPORT_STATUSES.slice() });
       U.download('ista_customer_import_template.xlsx', new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -354,7 +354,7 @@ App.page(async function () {
         if (!nm) errors.push('Hotel name missing'); else if (Svc.hasEmoji(nm)) errors.push('Hotel name cannot contain emojis');
         if (strict) {
           if (!mobile) errors.push('Mobile number missing');
-          else if (!/^\d{10}$/.test(mobile)) errors.push('Mobile number "' + rawMob + '" must be exactly 10 digits');
+          else if (!/^\d{10,11}$/.test(mobile)) errors.push('Mobile number "' + rawMob + '" must be 10 digits (mobile) or 11 digits (landline with area code)');
         }
         if (d.email && !U.isEmail(d.email)) errors.push('Invalid email');
         phones.forEach(function (p, j) { if (!(strict && !j) && !U.isPhone(p.number)) errors.push('Invalid phone ' + p.number); });
